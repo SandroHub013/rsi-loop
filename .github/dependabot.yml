@@ -1,0 +1,13 @@
+version: 2
+
+updates:
+  # No package ecosystem: this repository ships markdown only. The actions
+  # in the workflow above are the only pinned third-party code here.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
