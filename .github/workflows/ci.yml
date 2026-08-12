@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    name: skill structure and links
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # This repository is markdown that an agent reads and follows. A
+      # missing frontmatter field means the skill never loads; a stale
+      # link means it loads and then points at nothing. Neither shows up
+      # in a diff, so both are checked here.
+      - name: Check SKILL.md frontmatter
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import re
+          import sys
+
+          text = open('rsi-loop/SKILL.md', encoding='utf-8').read()
+          match = re.match(r'^---\n(.*?)\n---', text, re.S)
+          if not match:
+              sys.exit('SKILL.md has no YAML frontmatter')
+
+          block = match.group(1)
+          for field in ('name', 'description'):
+              if not re.search(rf'^{field}:', block, re.M):
+                  sys.exit(f'SKILL.md frontmatter is missing "{field}"')
+
+          if 'Use when' not in block:
+              sys.exit('the description carries no "Use when" triggers')
+
+          print('ok  SKILL.md frontmatter')
+          PY
+
+      - name: Check relative links resolve
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          docs = [
+              path for path in
+              subprocess.check_output(['git', 'ls-files'], text=True).split()
+              if path.endswith('.md')
+          ]
+
+          broken = []
+          for doc in docs:
+              body = open(doc, encoding='utf-8').read()
+              for target in re.findall(r'\[[^\]]*\]\(([^)\s]+)\)', body):
+                  if re.match(r'^(https?:|mailto:|#)', target):
+                      continue
+                  resolved = os.path.normpath(
+                      os.path.join(os.path.dirname(doc), target.split('#')[0])
+                  )
+                  if not os.path.exists(resolved):
+                      broken.append(f'{doc} -> {target}')
+
+          if broken:
+              sys.exit('broken links:\n  ' + '\n  '.join(broken))
+
+          print(f'ok  {len(docs)} documents, no broken links')
+          PY
+
+      - name: Check the public-repo documents are present
+        run: |
+          set -eu
+          for required in README.md LICENSE SECURITY.md; do
+            test -f "$required" || { echo "missing $required" >&2; exit 1; }
+            echo "ok  $required"
+          done
