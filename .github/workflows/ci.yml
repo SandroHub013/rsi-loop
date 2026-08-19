@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # This repository is markdown that an agent reads and follows. A
       # missing frontmatter field means the skill never loads; a stale
